@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from brvm_bot_ultimate import (
     load_brvm_data,
     AnalyseurBRVM,
+    OUTPUT_DIR,
     expliquer_signal,
     calculer_rsi,
     calculer_moyennes_mobiles,
@@ -81,25 +82,19 @@ with st.sidebar:
     if st.button("📥 Mettre à jour les données", use_container_width=True):
         with st.spinner("Téléchargement depuis SikaFinance... (cela prend quelques secondes)"):
             import recup
-            recup.main()  # Lancer la mise à jour incrémentale
+            bilan = recup.main()  # Lancer la mise à jour incrémentale
+        if bilan is None:
+            st.error("❌ SikaFinance est injoignable. Réessayez plus tard.")
+        else:
             st.cache_data.clear()  # Vider le cache pour forcer le rechargement
-            st.success("✅ Données mises à jour ! Rechargez la page.")
-            st.rerun()
+            if bilan["error"]:
+                st.warning(f"⚠️ {bilan['error']} titre(s) non mis à jour.")
+            else:
+                st.success("✅ Données à jour !")
             
-    if st.button("📧 Envoyer l'alerte par E-mail", use_container_width=True):
-        with st.spinner("Envoi de l'e-mail en cours..."):
-            try:
-                from mail import send_brvm_alert
-                excel_path = Path(__file__).parent / "output" / "BRVM_ANALYSE_COMPLETE.xlsx"
-                
-                # S'assurer que le DF n'est pas vide
-                if 'df_analysis' in locals() and df_analysis is not None:
-                    send_brvm_alert(df_analysis, excel_path=excel_path)
-                    st.success("✅ E-mail envoyé avec succès !")
-                else:
-                    st.error("⚠️  Générez d'abord les données.")
-            except Exception as e:
-                st.error(f"❌ Erreur lors de l'envoi : {e}")
+    # L'envoi a lieu plus bas, une fois l'analyse chargée
+    envoyer_alerte = st.button("📧 Envoyer l'alerte par E-mail", use_container_width=True)
+    zone_alerte = st.empty()
 
     st.markdown("---")
     st.markdown("### 📊 Filtres")
@@ -126,6 +121,17 @@ if df_raw is None or df_analysis is None:
     st.error("❌ Impossible de charger les données. Vérifie que brvm_data/ contient des fichiers CSV.")
     st.stop()
 
+if envoyer_alerte:
+    from mail import send_brvm_alert
+    with zone_alerte, st.spinner("Envoi de l'e-mail en cours..."):
+        analyseur = AnalyseurBRVM(capital=capital)
+        analyseur.exporter_excel(df_analysis)
+        envoye = send_brvm_alert(df_analysis, excel_path=OUTPUT_DIR / "BRVM_ANALYSE_COMPLETE.xlsx")
+    if envoye:
+        zone_alerte.success("✅ E-mail envoyé avec succès !")
+    else:
+        zone_alerte.error("❌ E-mail non envoyé. Vérifiez la configuration dans le fichier .env.")
+
 if signal_filter:
     df_filtered = df_analysis[df_analysis['Signal'].isin(signal_filter)]
 else:
@@ -139,7 +145,7 @@ df_filtered = df_filtered[df_filtered['Score'] >= score_min]
 
 st.markdown('<p class="main-header">📈 BRVM Bot Ultimate</p>', unsafe_allow_html=True)
 st.markdown(
-    f"<p style='text-align:center;color:gray;'>Dernière mise à jour : {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>",
+    f"<p style='text-align:center;color:gray;'>Cours arrêtés au {df_raw['Date'].max().strftime('%d/%m/%Y')}</p>",
     unsafe_allow_html=True
 )
 
@@ -477,10 +483,8 @@ with tab5:
 
     st.info("""
     📌 **Comment mettre à jour les données :**
-    1. Récupère ton GUID depuis SikaFinance (F12 → Network → GetTicksEOD)
-    2. Colle-le dans `guid.txt` à la racine du projet
-    3. Lance `python recup.py` sur ton ordinateur ou Termux
-    4. Clique sur **Actualiser l'analyse** ci-dessous
+    1. Clique sur **Mettre à jour les données** dans le menu de gauche
+    2. Ou lance `python recup.py` sur ton ordinateur ou Termux, puis clique sur **Actualiser** ci-dessous
     """)
 
     st.markdown("#### 📤 Upload manuel de fichiers CSV")
@@ -499,29 +503,26 @@ with tab5:
                 f.seek(0)
 
         if st.button("💾 Sauvegarder dans brvm_data/", type="primary"):
-            data_dir = Path("brvm_data")
+            from db import BRVMDatabase
+            data_dir = Path(__file__).parent / "brvm_data"
             data_dir.mkdir(exist_ok=True)
+            db = BRVMDatabase()
+            if db.stats()["rows"] == 0:
+                db.migrate_from_csv(data_dir)
             for f in uploaded_files:
                 try:
-                    (data_dir / f.name).write_bytes(f.getbuffer())
+                    nom = Path(f.name).name
+                    df_upload = pd.read_csv(f)
+                    if not {"d", "c"} <= set(df_upload.columns):
+                        raise ValueError("colonnes « d » et « c » attendues")
+                    (data_dir / nom).write_bytes(f.getbuffer())
+                    db.insert_df(Path(nom).stem, df_upload)
                     st.success(f"✅ {f.name} sauvegardé")
                 except Exception as e:
                     st.error(f"❌ {f.name} : {e}")
 
     st.markdown("---")
 
-    with st.expander("🔑 Comment obtenir ton GUID SikaFinance"):
-        st.markdown("""
-        1. Ouvre **https://www.sikafinance.com** dans Chrome
-        2. Appuie sur **F12** → onglet **Network** (Réseau)
-        3. Tape le nom d'une action dans la barre de recherche du site
-        4. Dans les requêtes réseau, clique sur **GetTicksEOD**
-        5. Copie la valeur du paramètre `guid` dans l'URL
-        6. Colle-la dans un fichier **`guid.txt`** à la racine du projet
-        7. Lance `python recup.py`
-        """)
-
-    st.markdown("---")
     st.markdown("#### 🔄 Actualiser l'analyse")
 
     c1, c2 = st.columns(2)

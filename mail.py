@@ -23,10 +23,11 @@ def send_brvm_alert(df, excel_path=None):
     """
     Envoie un e-mail récapitulatif avec les signaux ACHAT/VENTE.
     Attache le fichier Excel des résultats s'il est fourni.
+    Retourne True si l'e-mail est parti, False sinon.
     """
     if not SENDER_EMAIL or not SENDER_PASSWORD:
         print("⚠️  Email non configuré (SENDER_EMAIL ou SENDER_PASSWORD manquants dans .env)")
-        return
+        return False
 
     print("📧 Préparation de l'e-mail d'alerte...")
 
@@ -93,8 +94,10 @@ def send_brvm_alert(df, excel_path=None):
         server.sendmail(SENDER_EMAIL, receivers_list, msg.as_string())
         server.quit()
         print("✅ E-mail envoyé avec succès !")
+        return True
     except Exception as e:
         print(f"❌ Erreur lors de l'envoi de l'e-mail : {e}")
+        return False
 
 
 if __name__ == "__main__":

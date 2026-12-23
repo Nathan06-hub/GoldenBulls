@@ -23,7 +23,7 @@ from db import BRVMDatabase
 # CONFIGURATION
 # ============================================================================
 
-DATA_DIR     = "brvm_data"
+DATA_DIR     = str(Path(__file__).parent / "brvm_data")
 API_URL      = "https://www.sikafinance.com/api/general/GetHistos"
 CHUNK_DAYS   = 80    # Tranches de 80 jours (l'API refuse les périodes trop longues)
 
@@ -214,10 +214,10 @@ def update_ticker(ticker):
 
     df_combined.to_csv(path, index=False)
 
-    # Sauvegarde SQLite
+    # Sauvegarde SQLite : tout l'historique, car l'analyse lit la base en priorité
     try:
         db = BRVMDatabase()
-        db.insert_df(ticker, df_new)
+        db.insert_df(ticker, df_combined)
     except Exception as e:
         print(f"   ⚠️  {ticker} SQLite : {e}")
 
@@ -261,6 +261,7 @@ def download_all(depuis="2020-01-01"):
 # ============================================================================
 
 def main():
+    """Met à jour tous les titres. Retourne les compteurs, ou None si le site est injoignable."""
     print("=" * 60)
     print(f"🚀 Mise à jour BRVM — {datetime.now().strftime('%Y-%m-%d %H:%M')}")
     print("   Source : SikaFinance API (GetHistos) — sans GUID ✅")
@@ -273,7 +274,12 @@ def main():
         print(f"✅ Connexion OK (HTTP {r.status_code})\n")
     except Exception as e:
         print(f"❌ Impossible de joindre SikaFinance : {e}")
-        sys.exit(1)
+        return None
+
+    # Une base vide masquerait l'historique des CSV si un titre échoue plus bas
+    db = BRVMDatabase()
+    if db.stats()["rows"] == 0:
+        db.migrate_from_csv(DATA_DIR)
 
     stats = {"updated": 0, "up_to_date": 0, "error": 0}
 
@@ -290,10 +296,11 @@ def main():
         f"Erreurs: {stats['error']}"
     )
     print("=" * 60)
+    return stats
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--full":
         download_all(depuis="2020-01-01")
-    else:
-        main()
+    elif main() is None:
+        sys.exit(1)

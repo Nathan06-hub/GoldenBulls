@@ -351,8 +351,8 @@ class AnalyseurBRVM:
 
             # ── Variation 14j ────────────────────────────────────────────────
             variation = 0
-            if len(data) >= 14:
-                prix_14j  = close.iloc[-14]
+            if len(data) >= 15:
+                prix_14j  = close.iloc[-15]
                 variation = ((prix - prix_14j) / prix_14j) * 100
 
             # ── Volume ratio ─────────────────────────────────────────────────
@@ -388,7 +388,7 @@ class AnalyseurBRVM:
             resultats.append({
                 'Valeur':           valeur,
                 'Prix':             prix,
-                'RSI':              round(rsi_val, 1) if pd.notna(rsi_val) else 0,
+                'RSI':              round(rsi_val, 1) if pd.notna(rsi_val) else 50,  # cours immobile = neutre
                 'MM20':             round(mm20_val, 0) if pd.notna(mm20_val) else 0,
                 'MM50':             round(mm50_val, 0) if pd.notna(mm50_val) else 0,
                 'MACD_Hist':        round(macd_hist_val, 2) if pd.notna(macd_hist_val) else 0,

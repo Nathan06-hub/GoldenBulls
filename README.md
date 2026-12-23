@@ -6,7 +6,7 @@
 
 ### 📊 Analyse Technique Avancée
 - **RSI (Relative Strength Index)** : Détection de surachat/survente
-- **Moyennes Mobiles** : Croisements et tendances (SMA 20, 50, 200)
+- **Moyennes Mobiles** : Croisements et tendances (SMA 20, 50)
 - **MACD** : Croisements de lignes et histogramme
 - **Bollinger Bands** : Volatilité et zones de compression
 - **ATR (Average True Range)** : Calcul du stop loss dynamique
@@ -98,17 +98,19 @@ Golden_bulls/
 ## 🎯 Stratégie d'Investissement
 
 ### Signaux d'Achat
-- **ACHAT FORT** : Score ≥ 80 (forte conviction)
-- **ACHAT** : Score ≥ 60 (bonne opportunité)
-- **SURVEILLER** : Score ≥ 40 (à observer)
+- **ACHAT FORT** : Score ≥ 7 (forte conviction)
+- **ACHAT** : Score ≥ 5 (bonne opportunité)
+- **SURVEILLER** : Score ≥ 3 (à observer)
 
 ### Calcul du Score
-Le score est calculé sur 100 points, combinant :
-- Tendance globale (40 points)
-- RSI (20 points)
-- MACD (15 points)
-- Bollinger Bands (15 points)
-- Volume (10 points)
+Le score additionne les points suivants (9 au maximum, affiché sur 10) :
+- RSI (3 points)
+- Tendance MM20/MM50 (2 points)
+- Bollinger Bands (2 points)
+- MACD (1 point)
+- Volume (1 point)
+
+Un RSI en surachat retire 2 points et une baisse de plus de 5 % sur 14 séances en retire 1.
 
 ### Gestion des Risques
 - **Stop Loss** : Calculé automatiquement avec ATR (2x ATR)
