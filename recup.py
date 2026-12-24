@@ -26,6 +26,8 @@ from db import BRVMDatabase
 DATA_DIR     = str(Path(__file__).parent / "brvm_data")
 API_URL      = "https://www.sikafinance.com/api/general/GetHistos"
 CHUNK_DAYS   = 80    # Tranches de 80 jours (l'API refuse les périodes trop longues)
+DEBUT_HISTORIQUE  = "2020-01-01"
+JOURS_VERIFICATION = 30   # Jours déjà connus, relus pour repérer un historique recalculé
 
 # En-têtes simulant un vrai navigateur (nécessaires pour éviter un blocage 403)
 HEADERS = {
@@ -164,6 +166,19 @@ def fetch_ticker_range(ticker, date_debut_str, date_fin_str):
 # MISE À JOUR D'UN TICKER (INCRÉMENTALE)
 # ============================================================================
 
+def historique_recalcule(df_old, df_new):
+    """
+    Indique si SikaFinance a recalculé ses anciens cours, par exemple après une
+    division d'actions : les dates communes ont alors un prix très différent.
+    Les petites corrections de cours récents ne comptent pas.
+    """
+    communs = df_old.merge(df_new, on="d", suffixes=("_old", "_new"))
+    if communs.empty:
+        return False
+    ecart = (communs["c_new"] / communs["c_old"] - 1).abs()
+    return bool((ecart > 0.09).any())
+
+
 def update_ticker(ticker):
     """
     Met à jour les données d'un ticker en récupérant uniquement les nouvelles entrées.
@@ -173,7 +188,8 @@ def update_ticker(ticker):
     path = os.path.join(DATA_DIR, get_filename(ticker))
 
     df_old  = pd.DataFrame()
-    date_debut = "2020-01-01"   # Historique par défaut si pas de fichier existant
+    last_date  = None
+    date_debut = DEBUT_HISTORIQUE   # Par défaut si pas de fichier existant
 
     if os.path.exists(path):
         try:
@@ -182,13 +198,13 @@ def update_ticker(ticker):
             df_old = df_old.dropna(subset=["d"])
             if not df_old.empty:
                 last_date  = df_old["d"].max()
-                date_debut = (last_date + timedelta(days=1)).strftime("%Y-%m-%d")
+                date_debut = (last_date - timedelta(days=JOURS_VERIFICATION)).strftime("%Y-%m-%d")
         except Exception as e:
             print(f"   ⚠️  {ticker} : erreur lecture CSV — {e}")
 
     date_fin = datetime.now().strftime("%Y-%m-%d")
 
-    if date_debut > date_fin:
+    if last_date is not None and last_date.strftime("%Y-%m-%d") >= date_fin:
         print(f"   {ticker} : déjà à jour")
         return "up_to_date"
 
@@ -198,7 +214,20 @@ def update_ticker(ticker):
         print(f"   ❌ {ticker} : erreur réseau")
         return "error"
 
-    if df_new.empty:
+    recalcule = not df_old.empty and not df_new.empty and historique_recalcule(df_old, df_new)
+    if recalcule:
+        print(f"   🔁 {ticker} : historique recalculé par SikaFinance, téléchargement complet")
+        df_new = fetch_ticker_range(ticker, DEBUT_HISTORIQUE, date_fin)
+        if df_new is None or df_new.empty:
+            print(f"   ❌ {ticker} : historique complet indisponible")
+            return "error"
+        df_old = pd.DataFrame()   # Ne pas mélanger anciens et nouveaux prix
+
+    if last_date is None or df_new.empty:
+        nb_nouveaux = len(df_new)
+    else:
+        nb_nouveaux = int((df_new["d"] > last_date).sum())
+    if nb_nouveaux == 0 and not recalcule:
         print(f"   {ticker} : déjà à jour (aucune nouvelle donnée)")
         return "up_to_date"
 
@@ -206,7 +235,7 @@ def update_ticker(ticker):
     if not df_old.empty:
         df_combined = (
             pd.concat([df_old, df_new], ignore_index=True)
-            .drop_duplicates(subset=["d"])
+            .drop_duplicates(subset=["d"], keep="last")   # Garde les cours corrigés
             .sort_values("d")
         )
     else:
@@ -217,11 +246,13 @@ def update_ticker(ticker):
     # Sauvegarde SQLite : tout l'historique, car l'analyse lit la base en priorité
     try:
         db = BRVMDatabase()
+        if recalcule:
+            db.delete_ticker(ticker)
         db.insert_df(ticker, df_combined)
     except Exception as e:
         print(f"   ⚠️  {ticker} SQLite : {e}")
 
-    print(f"   📥 {ticker} : +{len(df_new)} lignes → {len(df_combined)} total")
+    print(f"   📥 {ticker} : +{nb_nouveaux} lignes → {len(df_combined)} total")
     return "updated"
 
 

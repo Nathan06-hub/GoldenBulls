@@ -194,6 +194,10 @@ with tab1:
 
     top_n = st.slider("Nombre d'opportunités", 5, 20, 10)
 
+    if df_filtered.empty:
+        st.info("Aucun titre ne correspond à ces filtres à cette date. "
+                "Ajoute le signal **⚠️ SURVEILLER** dans le menu de gauche pour en voir plus.")
+
     for i, (idx, row) in enumerate(df_filtered.head(top_n).iterrows()):
         with st.expander(
             f"**{row['Signal']} — {row['Valeur']}** | Score: {row['Score']}/10",

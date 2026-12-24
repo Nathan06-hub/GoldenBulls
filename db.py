@@ -110,6 +110,12 @@ class BRVMDatabase:
 
         return len(rows)
 
+    def delete_ticker(self, ticker: str) -> None:
+        """Supprime tous les cours d'un ticker."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM ohlcv WHERE ticker = ?", (ticker,))
+            conn.commit()
+
     # ========================================================================
     # LECTURE
     # ========================================================================

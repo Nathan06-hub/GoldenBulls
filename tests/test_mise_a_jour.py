@@ -62,6 +62,25 @@ def test_titre_en_erreur_reste_analyse(projet, monkeypatch):
     assert "SGBC" in set(bot.AnalyseurBRVM().analyser(bot.load_brvm_data())["Valeur"])
 
 
+def test_division_d_actions_retelecharge_l_historique(projet, monkeypatch):
+    origine = pd.read_csv(projet / "SNTS.sn.csv", parse_dates=["d"])
+    ajuste = origine.copy()
+    ajuste[["o", "h", "l", "c"]] = ajuste[["o", "h", "l", "c"]] / 10
+
+    def cours_ajustes(ticker, debut, fin):
+        if ticker != "SNTS.sn":
+            return pd.DataFrame()
+        return ajuste[ajuste["d"] >= debut].reset_index(drop=True)
+
+    monkeypatch.setattr(recup, "fetch_ticker_range", cours_ajustes)
+    recup.main()
+
+    df = bot.load_brvm_data()
+    snts = df[df["Valeur"] == "SNTS"]
+    assert len(snts) == len(origine)
+    assert snts["Close"].max() == pytest.approx(origine["c"].max() / 10)
+
+
 def test_site_injoignable(projet, monkeypatch):
     def hors_ligne(*args, **kwargs):
         raise recup.requests.exceptions.ConnectionError("hors ligne")
