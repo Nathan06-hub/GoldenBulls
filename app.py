@@ -109,7 +109,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("### ℹ️ À propos")
-    st.info("**BRVM Bot Ultimate**\n\nAnalyse technique avancée de la BRVM.\n\nDéveloppé par **Les Bullionaires** 🏆")
+    st.info("**BRVM Bot Ultimate**\n\nAnalyse technique avancée de la BRVM.\n\nDéveloppé par **Stéphane Nathanaël MARE**")
 
 # ============================================================================
 # CHARGEMENT DES DONNÉES
@@ -562,7 +562,7 @@ with tab5:
 st.markdown("---")
 st.markdown("""
 <div style='text-align:center;color:gray;padding:1.5rem;'>
-    <p><strong>BRVM Bot Ultimate</strong> — Développé par Les Bullionaires 🏆</p>
+    <p><strong>BRVM Bot Ultimate</strong> — Développé par Stéphane Nathanaël MARE</p>
     <p>RSI · MM20/50 · MACD · Bollinger · ATR · Volume</p>
     <p style='font-size:0.8rem;'>⚠️ Pas un conseil en investissement. Fais toujours tes propres recherches.</p>
 </div>

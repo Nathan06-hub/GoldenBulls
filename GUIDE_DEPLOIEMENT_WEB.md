@@ -254,4 +254,4 @@ Si tu as des problèmes :
 
 **🎉 Bonne chance pour le concours !**
 
-Les Bullionaires 🏆
+Stéphane Nathanaël MARE

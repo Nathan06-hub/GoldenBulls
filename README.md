@@ -126,12 +126,11 @@ Un RSI en surachat retire 2 points et une baisse de plus de 5 % sur 14 séances 
 
 ## 📄 Licence
 
-Ce projet est développé dans le cadre du groupe **Les Bullionaires** 🏆
+Projet personnel développé par **Stéphane Nathanaël MARE**.
 
-## 👥 Auteur & Groupe
+## 👤 Auteur
 
-- **Groupe** : Les Bullionaires
-- **Auteur principal (Backend & Analyse)** : [Stéphane Nathanaël MARE](https://github.com/Nathan06-hub) — marenathanael06@gmail.com
+- **Auteur** : [Stéphane Nathanaël MARE](https://github.com/Nathan06-hub) — marenathanael06@gmail.com
 
 ## 📞 Support
 
